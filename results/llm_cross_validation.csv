@@ -1,0 +1,9 @@
+dimension,n,agreement,kappa,metric
+sentiment_polarity,500,0.84,0.7270854086213719,Cohen's kappa
+event_type,500,0.664,0.5892942706550757,Cohen's kappa
+impact_subject,500,0.842,0.6409613147178592,Cohen's kappa
+time_horizon,500,0.792,0.5843059508201963,Cohen's kappa
+confidence,500,0.748,0.46947368421052627,Cohen's kappa
+quantitative,500,0.68,0.4163693798195123,Cohen's kappa
+novelty,500,0.678,0.39894423247791766,Cohen's kappa
+sentiment_intensity,500,0.8879,,平均绝对误差反向

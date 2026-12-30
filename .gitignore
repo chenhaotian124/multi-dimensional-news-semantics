@@ -1,0 +1,29 @@
+# 密钥与配置
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# 数据文件（体积大，不入库）
+*.csv
+*.zip
+*.pkl
+*.parquet
+data/
+
+# 但结果表需要入库（报告引用）
+!results/*.csv
+
+# IDE / 系统
+.idea/
+.vscode/
+.DS_Store
+.ipynb_checkpoints/
+
+# Stata 回归数据（.do 可直接运行）
+!stata/regression_data.csv
+regression.log
+PROGRESS.md

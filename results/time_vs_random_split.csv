@@ -1,0 +1,4 @@
+features,time_F1,time_AUROC,random_F1,random_AUROC
+p_pos+p_neg+p_neu,0.4657828735220351,0.4936265913079894,0.11277445109780439,0.5097290199909884
+sentiment_polarity+event_type+impact_subject+time_horizon+confidence+quantitative+novelty+sentiment_intensity,0.5564019923820686,0.4971343509693636,0.2540084388185654,0.4977219115253003
+p_pos+p_neg+p_neu+sentiment_polarity+event_type+impact_subject+time_horizon+confidence+quantitative+novelty+sentiment_intensity,0.5479794039631768,0.5044174509517422,0.2003610108303249,0.5053613304974245

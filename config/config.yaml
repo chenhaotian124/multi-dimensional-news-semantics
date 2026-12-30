@@ -1,0 +1,41 @@
+# 全局配置 —— 与 .env（密钥/路径）配合使用
+data:
+  fnspid_data_dir: "data/raw/FNSPID"    # 原始 FNSPID 数据目录（按本地实际路径调整）
+  processed_dir: "data/processed"       # 清洗后样本
+  features_dir: "data/features"         # 特征
+
+preprocessing:
+  start_date: "2019-01-01"
+  end_date: "2023-12-31"
+  top_k_stocks: 100                      # 报道最频繁的股票数（论文口径）
+  max_articles_per_stock: 500            # 每只股票最多抽样数
+  min_text_len: 200                      # 质量过滤：正文最短字符数
+
+labels:
+  y_1d: "close(t+1) > close(t)"          # 主标签（收盘到收盘）
+  y_3d: "close(t+3) > close(t)"          # 附加标签
+  y_5d: "close(t+5) > close(t)"
+
+feature_extraction:
+  finbert_model: "ProsusAI/finbert"
+  finbert_max_len: 512                   # 正文截断 token（与论文一致）
+  llm_max_text_chars: 2000               # LLM 输入截断字符
+  llm_temperature: 0.1
+  llm_batch_model: "deepseek-chat"       # 批量主提取
+  llm_cross_model: "qwen-plus"           # 交叉验证模型（独立厂商）
+
+modeling:
+  xgb_n_estimators: 200
+  xgb_early_stopping_rounds: 20
+  lr_max_iter: 2000
+  split_time:
+    train_end: "2023-01-01"              # 训练 2019-2022
+    val_end: "2023-09-30"                # 验证 2023-01~09，测试 2023-10~
+  split_random: [0.7, 0.15, 0.15]        # 随机切分对照
+  seed: 42
+
+regression:
+  x_variable: "负面事件强度"              # 从新闻特征构造的指标
+  y_variable: "季度营收增速"              # 企业指标
+  data_source: "SEC EDGAR companyfacts"   # 美国 SEC 公开数据库（无需机构账号）
+  tool: "Stata 18（statsmodels 交叉验证）"
