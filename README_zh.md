@@ -4,8 +4,8 @@
 <h3>基于 FinBERT 与大语言模型八维结构化特征的实证研究</h3>
 
 <p>
-  <a href="report/report.md">
-    <img src="https://img.shields.io/badge/%E5%AE%8C%E6%95%B4%E5%AE%9E%E9%AA%8C%E6%8A%A5%E5%91%8A-report.md-0F766E?style=flat-square&logo=readthedocs&logoColor=white" alt="完整实验报告" />
+  <a href="report/report_zh.md">
+    <img src="https://img.shields.io/badge/%E5%AE%8C%E6%95%B4%E5%AE%9E%E9%AA%8C%E6%8A%A5%E5%91%8A-report__zh.md-0F766E?style=flat-square&logo=readthedocs&logoColor=white" alt="完整实验报告" />
   </a>
   <a href="https://huggingface.co/datasets/Zihan1004/FNSPID">
     <img src="https://img.shields.io/badge/%E6%95%B0%E6%8D%AE%E9%9B%86-FNSPID_(KDD_2024)-1D4ED8?style=flat-square&logo=huggingface&logoColor=white" alt="FNSPID 数据集" />
@@ -46,7 +46,7 @@
 
 本项目围绕“财经新闻蕴含多个相互独立、超越单维情感的语义维度（事件类型、影响范围、时间跨度、语义置信度等），且这些维度可能具有独立于情感的预测价值”这一假设开展实证学习与检验。
 
-受 **Beyond Sentiment: Structured Information Extraction from Financial News**（Zhu et al., `arXiv:2607.28496`）方法论启发，本项目独立实现了时间切分评估、八维 LLM 信息提取、逐维消融、非线性形态分析与多时间跨度检验。完整学习与实验记录见 [`report/report.md`](report/report.md)。
+受 **Beyond Sentiment: Structured Information Extraction from Financial News**（Zhu et al., `arXiv:2607.28496`）方法论启发，本项目独立实现了时间切分评估、八维 LLM 信息提取、逐维消融、非线性形态分析与多时间跨度检验。完整学习与实验记录见 [`report/report_zh.md`](report/report_zh.md)（英文版：[`report/report.md`](report/report.md)）。
 
 ---
 
@@ -86,7 +86,7 @@ python src/modeling/experiments.py
 python src/modeling/regression.py
 ```
 
-详细运行顺序与说明见 [`report/report.md` §5](report/report.md)。
+详细运行顺序与说明见 [`report/report_zh.md` §5](report/report_zh.md)。
 
 ---
 
@@ -105,7 +105,9 @@ multi-dimensional-news-semantics/
 │   └── modeling/                 # 模块三：实验 (i)(ii)(iii) + 消融 + 回归
 ├── config/config.yaml            # 全局配置
 ├── results/                      # 结果表与图
-├── report/report.md              # 实验报告
+├── report/
+│   ├── report.md                 # 完整实验报告（英文版）
+│   └── report_zh.md              # 完整实验报告（简体中文版）
 ├── stata/                        # Stata 18 回归（.do 脚本 + 数据 + 结果日志）
 └── data/                         # 数据（不入 Git）
 ```

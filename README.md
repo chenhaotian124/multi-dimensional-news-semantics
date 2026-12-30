@@ -106,7 +106,9 @@ multi-dimensional-news-semantics/
 │   └── modeling/                 # Module 3: experiments (i)(ii)(iii) + ablations + regression
 ├── config/config.yaml            # Global configuration
 ├── results/                      # Result tables and figures
-├── report/report.md              # Full experimental report
+├── report/
+│   ├── report.md                 # Full experimental report (English)
+│   └── report_zh.md              # Full experimental report (Simplified Chinese)
 ├── stata/                        # Stata 18 regressions (.do script + data + log)
 └── data/                         # Raw/processed data (excluded from Git)
 ```

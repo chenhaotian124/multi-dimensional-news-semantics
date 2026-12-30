@@ -1,379 +1,395 @@
-# 财经新闻多维语义信息的提取与股票收益可预测性研究 —— 实验报告
+<div align="center">
 
-> **声明与研究性质**：本报告为个人非官方学习与独立实证探索记录，受下述参考论文启发独立从零实现，与原论文作者无任何关联或授权关系；原始思想贡献完全归属原论文作者。
-> **参考论文**：Zhu et al., *Beyond Sentiment: Structured Information Extraction from Financial News*, arXiv:2607.28496
-> **代码仓库**：本报告对应 `src/data_preprocessing`、`src/feature_extraction`、`src/modeling` 三个模块，完整复现命令见 §5。
+<h1>Multi-Dimensional Financial News Semantics &amp; Stock Return Predictability</h1>
+<h3>Experimental Study Report</h3>
+
+<p>
+  <a href="report.md">
+    <img src="https://img.shields.io/badge/English-Current-1E293B?style=flat-square&logo=googletranslate&logoColor=white" alt="English" />
+  </a>
+  <a href="report_zh.md">
+    <img src="https://img.shields.io/badge/%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-%E5%88%87%E6%8D%A2%E4%B8%AD%E6%96%87-2563EB?style=flat-square&logo=googletranslate&logoColor=white" alt="简体中文" />
+  </a>
+  <a href="../README.md">
+    <img src="https://img.shields.io/badge/Back_to-README-475569?style=flat-square&logo=github&logoColor=white" alt="Back to README" />
+  </a>
+</p>
+
+</div>
+
+> **Unofficial Study & Disclaimer**: This report documents a personal, unofficial independent learning and empirical exploration inspired by the reference paper below. **The author of this repository is NOT affiliated with, endorsed by, or in contact with the original paper's authors.** All credit for the original conceptual framework belongs solely to the original authors; all code and analyses here were written independently from scratch for educational study.
+>
+> **Original Paper Credit**: Zhu et al., *Beyond Sentiment: Structured Information Extraction from Financial News*, [`arXiv:2607.28496`](https://arxiv.org/abs/2607.28496)
+>
+> **Codebase**: Corresponds to `src/data_preprocessing`, `src/feature_extraction`, and `src/modeling` (full reproduction commands in §5).
 
 ---
 
-## 摘要
+## Abstract
 
-本报告验证"财经新闻蕴含多个相互独立、超越单维情感的语义维度，且各维度具有独立预测价值"这一假设。我们设计了一个**八维结构化信息提取框架**，使用大语言模型（DeepSeek `deepseek-chat`）从 FNSPID 数据集的 **23,958 个新闻-股票对**（NASDAQ，2019–2023，100 只股票）中零样本提取 8 个语义维度：情感方向、情感强度、事件类型、影响对象、时间跨度、语义置信度、量化性、信息新颖性。FinBERT 情感用 `ProsusAI/finbert` 在 GPU 上对全部样本计算。
+This report evaluates the hypothesis that financial news carries multiple mutually independent semantic dimensions beyond scalar sentiment, and that these structured dimensions provide predictive value orthogonal to sentiment. We implement an **8-dimensional structured information extraction pipeline** using an LLM (DeepSeek `deepseek-chat`) to zero-shot extract 8 semantic dimensions from **23,958 news–stock pairs** in the FNSPID dataset (NASDAQ, 2019–2023, 100 stocks): sentiment polarity, sentiment intensity, event type, impact subject, time horizon, semantic confidence, quantitative nature, and novelty. FinBERT sentiment is computed on GPU for all samples using `ProsusAI/finbert`.
 
-三个核心实验的结论（时间切分、无泄漏评估）：
-- **(i)** FinBERT 情感在随机切分下 XGBoost（AUROC 0.510–0.518）优于逻辑回归（0.509），但绝对信号弱（AUROC≈0.50），情感-收益关系呈弱且跨年不稳定的非线性形态；
-- **(ii)** LLM 结构化特征（时间切分 F1=0.556）优于仅 FinBERT（F1=0.466），组合模型 AUROC 达 0.504，且 **FinBERT 与 LLM 情感方向分歧率达 31.1%**，非情感结构维度（FinBERT+非情感6维 F1=0.589）在消融上带来独立增量；
-- **(iii)** 逐维度组合中**事件类型带来最大增量（ΔF1=+0.123）**，逐维消融删除事件类型使 F1 下降 0.141，证实事件语义是情感无法捕捉的核心正交信息。
+Key findings across the three core experiments (strict temporal split, leak-free evaluation):
+- **(i)** Under a random split, FinBERT sentiment with `XGBoost` (AUROC `0.510–0.518`) outperforms Logistic Regression (`0.509`), yet the absolute next-day signal is very weak ($\text{AUROC} \approx 0.50$), exhibiting a weak and temporally unstable nonlinear relationship;
+- **(ii)** Structured LLM features (temporal split `F1 = 0.556`) outperform FinBERT-only (`F1 = 0.466`), with the combined model reaching `AUROC = 0.504`. **FinBERT and LLM sentiment disagree in direction on 31.1% of samples**, and non-sentiment structural dimensions (`FinBERT + Non-Sentiment 6-Dim`, `F1 = 0.589`) provide independent gains in ablation;
+- **(iii)** In pairwise additions to sentiment, **event type delivers the largest gain ($\Delta F1 = +0.123$)**, and removing event type in leave-one-out ablation drops `F1` by `0.141`, confirming that event semantics carry core orthogonal information missed by scalar sentiment.
 
-另从新闻特征构造企业级负面舆情指标 x（负面情感强度）并用 **Stata 18** 验证其对企业基本面指标 y（SEC EDGAR 季度营收增速）的影响：回归系数为负（-0.32）方向符合假设，但受样本量限制不显著。
+In addition, we construct a firm-quarter negative news intensity index ($x$) and test its association with quarterly corporate revenue growth ($y$, from SEC EDGAR) using **Stata 18**: the estimated coefficient is negative (`-0.32`), consistent in sign across robustness checks, though statistically insignificant under sample size constraints.
 
-**结果说明**：本实验采用比论文更严格的**时间切分**评估（无数据泄漏），绝对预测力弱于论文报告的 F1=0.576（该值由论文 bootstrap 有放回抽样协议造成虚高，论文已在局限中承认）；本实验 AUROC（0.50–0.52）与论文（0.526）基本一致。LLM 提取质量通过独立厂商模型（阿里 qwen-plus）交叉验证，核心维度 kappa≥0.64，主观维度较低（详见 §2.5）。
+**Methodological Note**: This study adopts a stricter **temporal train/val/test split** (no look-ahead leakage) than the reference paper's bootstrap-with-replacement protocol (which inflates `F1 = 0.576`, as acknowledged in the paper's limitations); our AUROC (`0.50–0.52`) aligns closely with the paper (`0.526`). LLM extraction quality is cross-checked with an independent-vendor model (Alibaba `qwen-plus`), achieving $\kappa \ge 0.64$ on core dimensions and lower agreement on subjective dimensions (see §2.5).
 
 ---
 
-## 1 方法论
+## 1. Methodology
 
-### 1.1 研究问题
+### 1.1 Research Questions
 
-金融情感分析将多维新闻压缩为单一情感极性，可能损失独立预测信息。我们假设：新闻蕴含多个相互独立的信息维度——事件类型、影响对象、时间跨度、语义置信度等——这些维度对股票收益具有**独立于情感**的预测价值。
+Conventional financial sentiment analysis compresses multi-faceted news into a single scalar polarity, potentially discarding independent predictive signals. We hypothesize that news contains multiple orthogonal dimensions—event type, impact subject, time horizon, semantic confidence, etc.—that carry predictive value **independent of sentiment**.
 
-具体围绕三项核心实证问题展开验证：
-- **(i)** FinBERT 情感特征在线性/非线性模型下是否表现差异化预测能力，情感与收益关系是线性还是非线性；
-- **(ii)** LLM 提取的结构化特征相对情感的预测能力，以及其捕捉的与情感正交的信息；
-- **(iii)** 每个结构化特征分别与情感结合后的预测能力变化。
+Specifically, we investigate three core empirical questions:
+- **(i)** Does FinBERT sentiment exhibit differential predictive power across linear vs. nonlinear models, and is the sentiment–return relationship linear or nonlinear?
+- **(ii)** How do LLM-extracted structured features compare against scalar sentiment, and what orthogonal information do they capture?
+- **(iii)** How does predictive performance change when each structured dimension is individually combined with sentiment?
 
-### 1.2 数据来源与预处理
+### 1.2 Data Sources & Preprocessing
 
-**数据集**：FNSPID（KDD 2024，arXiv:2402.06698），NASDAQ 新闻子集 + 股票价格数据（1999–2023）。数据从 HuggingFace `Zihan1004/FNSPID` 下载（国内通过 hf-mirror.com 镜像）。
+**Dataset**: FNSPID (KDD 2024, `arXiv:2402.06698`), NASDAQ news subset + daily stock price data (1999–2023), obtained from HuggingFace [`Zihan1004/FNSPID`](https://huggingface.co/datasets/Zihan1004/FNSPID).
 
-**预处理流程**（对齐论文 §3.2，见 `src/data_preprocessing/`）：
+**Preprocessing Pipeline** (aligned with reference §3.2; see `src/data_preprocessing/`):
 
-1. **质量过滤**：删除股票代码无效、正文长度 < 200 字符的新闻；
-2. **时间与覆盖过滤**：保留 2019-01 至 2023-12；选取报道最频繁的 **100 只股票**；
-3. **平衡抽样**（按日期均匀分布）：每只股票按年份各抽最多约 100 条（年内按日期等间隔），5 年合计最多 500 条，避免偏重新闻密集年份；
-4. **股价对齐与前向收益**：新闻按（股票、日期）与股价对齐，计算前向收益。
+1. **Quality Filtering**: Drop records with invalid tickers or article body shorter than 200 characters;
+2. **Time & Coverage Filtering**: Retain `2019-01` through `2023-12` and select the **100 most frequently covered stocks**;
+3. **Balanced Temporal Sampling**: Sample up to ~100 articles per stock per year (evenly spaced by date within each year, capped at 500 articles over 5 years) to avoid over-representing news-heavy years;
+4. **Price Alignment & Forward Returns**: Align each article by `(ticker, date)` to market prices and compute forward returns.
 
-**最终样本**：**N = 23,958 个新闻-股票对**，100 只股票，2019-01 至 2023-12，正例率 49.4%。
+**Final Sample**: **N = 23,958 news–stock pairs**, 100 stocks, `2019-01` to `2023-12`, positive class rate `49.4%`.
 
-**标签构造**：
+**Label Construction**:
+```text
+y_1d = 1 if close(t+1) > close(t), else 0    (t+1 = next trading day, close-to-close)
 ```
-y_1d = 1 若 close(t+1) > close(t)，否则 0    （t+1 = 下一个交易日，收盘到收盘）
-```
-同时保留 3 日、5 日前向收益 `ret3`、`ret5` 供扩展分析。
+We also retain 3-day and 5-day forward returns (`ret3`, `ret5`) for multi-horizon analysis.
 
-### 1.3 八维结构化信息提取框架
+### 1.3 Eight-Dimensional Structured Extraction Framework
 
-用 LLM（DeepSeek `deepseek-chat`，非推理模式）零样本提取 8 个语义维度，正文截断 2000 字符，temperature=0.1，JSON 格式输出（完整 prompt 见附录 A.1）：
+Using an LLM (DeepSeek `deepseek-chat`, non-reasoning mode), we zero-shot extract 8 semantic dimensions with article body truncated to 2,000 characters, `temperature = 0.1`, and strict JSON output (full prompt in Appendix A.1):
 
-| # | 维度 | 含义 | 取值 |
-|---|---|---|---|
-| 1 | sentiment_polarity | 情感方向 | pos / neg / neu |
-| 2 | sentiment_intensity | 情感强度 | 0–1 |
-| 3 | event_type | 事件类型 | earnings/merger/policy/product/mgmt/macro/other |
-| 4 | impact_subject | 影响对象 | company/industry/macro |
-| 5 | time_horizon | 时间跨度 | short/medium/long |
-| 6 | confidence | 语义置信度 | high/medium/low |
-| 7 | quantitative | 是否含量化信息 | numeric/qualitative |
-| 8 | novelty | 信息新颖性 | new/follow_up/repeat |
+| # | Dimension | Meaning | Allowed Values |
+| :--- | :--- | :--- | :--- |
+| 1 | `sentiment_polarity` | Sentiment direction | `pos` / `neg` / `neu` |
+| 2 | `sentiment_intensity` | Sentiment strength | `0–1` |
+| 3 | `event_type` | Event category | `earnings` / `merger` / `policy` / `product` / `mgmt` / `macro` / `other` |
+| 4 | `impact_subject` | Primary affected entity | `company` / `industry` / `macro` |
+| 5 | `time_horizon` | Expected impact horizon | `short` / `medium` / `long` |
+| 6 | `confidence` | Semantic certainty | `high` / `medium` / `low` |
+| 7 | `quantitative` | Presence of hard numbers | `numeric` / `qualitative` |
+| 8 | `novelty` | Information novelty | `new` / `follow_up` / `repeat` |
 
-**工程实现**：16 并发调用，按文本 hash 增量缓存（每 200 条落盘，支持断点续跑）；JSON 解析失败自动重试。全量 23,958 条提取完成，**解析成功率 100%**。
+**Engineering Implementation**: 16 concurrent workers with content-hash incremental caching (flushed every 200 items, resumable after interruption) and automatic retry on JSON parse failure. All 23,958 articles were extracted with a **100% JSON parse success rate**.
 
-### 1.4 FinBERT 情感特征
+### 1.4 FinBERT Sentiment Features
 
-使用 `ProsusAI/finbert`，对新闻**正文前 512 token**（论文口径）计算三分类概率 `(p_pos, p_neg, p_neu)`，并构造单特征 `sentiment = p_pos − p_neg`。GPU（RTX 5060）批量推理，全量 23,958 条。
+Using `ProsusAI/finbert`, we compute three-class probabilities `(p_pos, p_neg, p_neu)` on the **first 512 tokens** of each article body and derive `sentiment = p_pos − p_neg`. Batched GPU inference (RTX 5060) covered all 23,958 records.
 
-### 1.5 模型与评估协议
+### 1.5 Models & Evaluation Protocol
 
-**模型**：
-- **逻辑回归（LR，线性基准）**：L2 正则，类别特征 one-hot 编码；
-- **XGBoost（非线性）**：200 棵树，logloss，类别特征整数编码，验证集早停。
+**Models**:
+- **Logistic Regression (`LR`, linear baseline)**: L2 regularization, one-hot encoded categorical features;
+- **`XGBoost` (nonlinear)**: 200 trees, `logloss` objective, integer-encoded categoricals, validation-set early stopping.
 
-**评估协议**（采用比论文更严格的时间切分评估）：
-- **时间切分为主**：训练 2019-01 ~ 2022-12，验证 2023-01 ~ 2023-09（用于 XGBoost 早停），测试 2023-10 ~ 2023-12。训练/验证/测试时间不重叠，**无数据泄漏**；
-- **随机切分为对照**（70/15/15），用于对比两种切分下的稳健性；
-- 分类阈值固定 0.5；报告 **Accuracy、F1、AUROC、IC、Rank IC**（AUROC/IC 为阈值无关的主指标）；
-- 全部固定随机种子 42。
+**Evaluation Protocol** (stricter temporal split than the reference paper):
+- **Primary — Temporal Split**: Train `2019-01`–`2022-12`, Validation `2023-01`–`2023-09` (for XGBoost early stopping), Test `2023-10`–`2023-12`. Non-overlapping periods ensure **zero temporal leakage**;
+- **Control — Random Split** (`70/15/15`) to compare robustness across splitting schemes;
+- Fixed classification threshold `0.5`; report **Accuracy, F1, AUROC, IC, Rank IC** (with threshold-independent AUROC/IC as primary metrics);
+- Fixed random seed `42` throughout.
 
-### 1.6 提取质量验证（双 LLM 交叉验证）
+### 1.6 Extraction Quality Verification (Dual-LLM Cross-Validation)
 
-由于资源限制，未采用人工标注，而使用**独立厂商的第二个大语言模型（阿里 qwen-plus）**对随机 500 条新闻重新提取同一 8 维，计算逐维一致率与 Cohen's kappa，以验证批量提取的可靠性。两模型来自不同厂商，验证更具独立性；以第二 LLM 替代人工标注的局限性在 §3.3 说明。结果见 §2.5。
+Due to resource constraints, instead of human annotation we use an **independent-vendor LLM (Alibaba `qwen-plus`)** to re-extract the same 8 dimensions on a random sample of 500 articles and compute per-dimension agreement rate and Cohen's $\kappa$. Using a distinct model family improves verification independence; the limitation of substituting a second LLM for human ground truth is discussed in §3.3. Results appear in §2.5.
 
 ---
 
-## 2 实验结果
+## 2. Experimental Results
 
-### 2.1 实验 (i)：FinBERT 情感在线性 vs 非线性模型下的差异化预测能力
+### 2.1 Experiment (i): FinBERT Sentiment in Linear vs. Nonlinear Models
 
-**设置**：FinBERT 三概率 `(p_pos, p_neg, p_neu)` 与单特征 `sentiment`，分别在 LR 与 XGBoost 上训练；测试集为 2023Q4（时间切分）。另加"多项式 LR"（二阶交互项）检验线性模型加入非线性项后能否恢复性能。
+**Setup**: Train LR and XGBoost on FinBERT 3-class probabilities `(p_pos, p_neg, p_neu)` and scalar `sentiment`; test set is `2023Q4` (temporal split). We also test a **Polynomial LR** (degree-2 interaction terms) to check whether adding nonlinearity restores linear model performance.
 
-**表 1：实验 (i) 结果（时间切分，测试集 2023Q4）**
+**Table 1: Experiment (i) Results (Temporal Split, Test Set 2023Q4)**
 
-| 特征 | 模型 | Accuracy | F1 | AUROC | IC |
-|---|---|---|---|---|---|
-| FinBERT 三概率 | LR | 0.483 | 0.577 | 0.500 | -0.004 |
-| FinBERT 三概率 | XGBoost | 0.488 | 0.466 | 0.494 | -0.006 |
-| sentiment (p+−p−) | LR | 0.477 | 0.575 | 0.481 | -0.028 |
-| sentiment (p+−p−) | XGBoost | 0.481 | 0.531 | 0.496 | +0.006 |
-| FinBERT + 多项式二阶 | LR | 0.480 | 0.592 | **0.509** | +0.012 |
+| Features | Model | Accuracy | F1 | AUROC | IC |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| FinBERT 3-probs | LR | 0.483 | 0.577 | 0.500 | -0.004 |
+| FinBERT 3-probs | XGBoost | 0.488 | 0.466 | 0.494 | -0.006 |
+| `sentiment` (`p+ − p−`) | LR | 0.477 | 0.575 | 0.481 | -0.028 |
+| `sentiment` (`p+ − p−`) | XGBoost | 0.481 | 0.531 | 0.496 | +0.006 |
+| FinBERT + Poly Degree 2 | LR | 0.480 | 0.592 | **0.509** | +0.012 |
 
-**表 2：随机切分对照**
+**Table 2: Random Split Control**
 
-| 特征 | 模型 | F1 | AUROC |
-|---|---|---|---|
-| FinBERT 三概率 | LR | 0.113 | 0.510 |
-| FinBERT 三概率 | XGBoost | 0.113 | 0.510 |
-| sentiment | XGBoost | 0.113 | **0.518** |
+| Features | Model | F1 | AUROC |
+| :--- | :--- | :---: | :---: |
+| FinBERT 3-probs | LR | 0.113 | 0.510 |
+| FinBERT 3-probs | XGBoost | 0.113 | 0.510 |
+| `sentiment` | XGBoost | 0.113 | **0.518** |
 
-**发现**：
-1. **绝对信号弱**：AUROC 0.48–0.52、IC |0.03|，说明情感对次日收益的预测力真实存在但极小（符合有效市场假说；论文自身 AUROC 亦仅 0.526）。
-2. **非线性优势方向成立但不稳定**：随机切分下 XGBoost（0.518）> LR（0.509），且单特征 sentiment 在 XGBoost 下 AUROC 最高；但时间切分下差距消失。
-3. **加入二阶/交互项后线性模型部分恢复**（LR+poly2 AUROC 0.509、IC +0.012），提示情感-收益关系存在**弱非线性/交互成分**，但形态不显著。
-4. 部分依赖图（`results/pdp_sentiment.png`）显示：预测上涨概率随情感分的变化**非单调**（近 U 型），支持"非线性关系"的结论。
+**Findings**:
+1. **Weak absolute signal**: AUROC `0.48–0.52` and `|IC| ≈ 0.03` indicate that next-day return predictability from sentiment is real yet minimal (consistent with the Efficient Market Hypothesis; the reference paper reports AUROC `0.526`).
+2. **Directional nonlinear advantage, temporally unstable**: Under random splitting, XGBoost (`0.518`) beats LR (`0.509`), with scalar `sentiment` achieving the highest AUROC; under temporal splitting the gap narrows.
+3. **Partial recovery via polynomial terms**: `LR + poly2` reaches `AUROC = 0.509` and `IC = +0.012`, suggesting a weak nonlinear/interaction component.
+4. **Partial Dependence Plot** (`results/pdp_sentiment.png`) reveals a **non-monotonic (near U-shaped)** relationship between sentiment score and predicted up-day probability.
 
-### 2.2 实验 (ii)：结构化特征 vs 情感，区分正交信息
+![Partial Dependence Plot of Sentiment](../results/pdp_sentiment.png)
 
-**设置**：在相同时间切分下对比四组特征（XGBoost）。
+### 2.2 Experiment (ii): Structured Features vs. Sentiment & Orthogonality
 
-**表 3：结构化 vs 情感（时间切分）**
+**Setup**: Compare four feature sets under the identical temporal split (`XGBoost`).
 
-| 特征集 | Accuracy | F1 | AUROC | IC |
-|---|---|---|---|---|
-| 仅 FinBERT 情感 (3维) | 0.488 | 0.466 | 0.494 | -0.006 |
-| 仅 LLM 8 维 | 0.480 | 0.556 | 0.497 | -0.005 |
-| FinBERT + 非情感结构 6 维 | 0.480 | 0.589 | 0.503 | -0.003 |
-| **组合 (FinBERT + LLM 8维)** | 0.502 | 0.548 | **0.504** | -0.004 |
+**Table 3: Structured Features vs. Sentiment (Temporal Split)**
 
-**发现**：
-- LLM 结构化特征（F1=0.556）在时间切分下**优于仅 FinBERT**（0.466）；
-- 组合模型 AUROC 最高（0.504），略优于任一单一来源，方向支持"互补性"；
-- **FinBERT+非情感6维（F1=0.589）优于仅 FinBERT（0.466）**——删去 LLM 的情感维度后结构维度仍带来独立增量，证明其携带与情感正交的信息。
+| Feature Set | Accuracy | F1 | AUROC | IC |
+| :--- | :---: | :---: | :---: | :---: |
+| FinBERT Sentiment Only (3-dim) | 0.488 | 0.466 | 0.494 | -0.006 |
+| LLM 8-Dim Only | 0.480 | 0.556 | 0.497 | -0.005 |
+| FinBERT + Non-Sentiment 6-Dim | 0.480 | 0.589 | 0.503 | -0.003 |
+| **Combined (FinBERT + LLM 8-Dim)** | 0.502 | 0.548 | **0.504** | -0.004 |
 
-**正交性检验一：情感方向分歧率**
+**Findings**:
+- Structured LLM features (`F1 = 0.556`) outperform FinBERT-only (`0.466`) on the temporal test split;
+- The combined model attains the highest AUROC (`0.504`), directionally supporting complementarity;
+- **FinBERT + Non-Sentiment 6-Dim (`F1 = 0.589`) substantially beats FinBERT-only (`0.466`)**—removing LLM sentiment dimensions still leaves strong independent gains, evidencing orthogonal information.
 
-将 FinBERT 与 LLM 的情感方向二值化（正/非正），计算两者不一致的比例：
+**Orthogonality Check 1: Sentiment Direction Disagreement Rate**
 
-**表 4：FinBERT vs LLM 情感分歧率（按事件类型分层）**
+Binarizing FinBERT and LLM sentiment into positive vs. non-positive:
 
-| 事件类型 | n | 分歧率 |
-|---|---|---|
-| 盈利 | 3,543 | 28.3% |
-| 宏观 | 3,552 | 25.8% |
-| 并购 | 540 | 27.6% |
-| 管理层 | 240 | 31.3% |
-| 其他 | 9,547 | 37.7% |
-| 政策 | 992 | 25.6% |
-| 产品 | 4,011 | 24.7% |
-| **总体** | 22,425 | **31.1%** |
+**Table 4: FinBERT vs. LLM Sentiment Disagreement Rate by Event Type**
 
-超过三成新闻中，FinBERT 的词汇情感与 LLM 的事件级判断方向不一致（论文为 53.5%，本数据为 31.1%），且"其他"类（语义模糊）分歧最高（37.7%），与论文"语义复杂事件解耦更严重"的结论一致。**该分歧率与 §2.4 的消融结果共同构成结构化特征携带正交信息的证据。**
+| Event Type | n | Disagreement Rate |
+| :--- | :---: | :---: |
+| Earnings | 3,543 | 28.3% |
+| Macro | 3,552 | 25.8% |
+| Merger / M&A | 540 | 27.6% |
+| Management | 240 | 31.3% |
+| Other | 9,547 | 37.7% |
+| Policy | 992 | 25.6% |
+| Product | 4,011 | 24.7% |
+| **Overall** | 22,425 | **31.1%** |
 
-### 2.3 实验 (iii)：结构化特征逐个与情感结合
+Over 31% of articles exhibit opposite directional judgments between lexical FinBERT sentiment and event-level LLM reasoning (highest in semantically ambiguous `Other` news at `37.7%`), aligning with the reference paper's decoupling finding.
 
-**设置**：以"仅 FinBERT 情感"（测试 F1=0.466）为基线，将每个维度分别与情感组合（XGBoost）。
+### 2.3 Experiment (iii): Adding Each Structured Dimension to Sentiment
 
-**表 5：情感 + 每个结构维度（时间切分）**
+**Setup**: Starting from `FinBERT Sentiment Only` (`F1 = 0.466`), pair each LLM dimension individually with sentiment (`XGBoost`).
 
-| 维度 | 组合 F1 | 组合 AUROC | ΔF1 vs 仅情感 |
-|---|---|---|---|
-| **event_type（事件类型）** | 0.589 | **0.504** | **+0.123** |
-| sentiment_polarity（LLM情感方向） | 0.467 | 0.495 | +0.001 |
-| novelty（新颖性） | 0.467 | 0.497 | +0.001 |
-| time_horizon（时间跨度） | 0.466 | 0.494 | 0.000 |
-| confidence（置信度） | 0.466 | 0.494 | -0.000 |
-| quantitative（量化性） | 0.464 | 0.493 | -0.002 |
-| impact_subject（影响对象） | 0.463 | 0.493 | -0.003 |
-| sentiment_intensity（情感强度） | 0.409 | 0.510 | -0.056 |
+**Table 5: Sentiment + Individual Structured Dimension (Temporal Split)**
 
-**发现**：**事件类型是唯一带来显著增量的维度（ΔF1=+0.123，AUROC 提升至 0.504）**，直接支持"事件语义独立于情感"的核心假设。情感强度维度反而降低 F1（其信息与 FinBERT 情感高度重叠，且 LLM 情感强度噪声较大）。
+| Dimension | Combined F1 | Combined AUROC | $\Delta F1$ vs. Sentiment Only |
+| :--- | :---: | :---: | :---: |
+| **`event_type`** | 0.589 | **0.504** | **+0.123** |
+| `sentiment_polarity` | 0.467 | 0.495 | +0.001 |
+| `novelty` | 0.467 | 0.497 | +0.001 |
+| `time_horizon` | 0.466 | 0.494 | 0.000 |
+| `confidence` | 0.466 | 0.494 | -0.000 |
+| `quantitative` | 0.464 | 0.493 | -0.002 |
+| `impact_subject` | 0.463 | 0.493 | -0.003 |
+| `sentiment_intensity` | 0.409 | 0.510 | -0.056 |
 
-### 2.4 逐维消融与特征重要性
+![Feature Set Comparison and Dimensional Gains](../results/fig_feature_comparison.png)
 
-**设置**：在完整组合模型（11 维：3 FinBERT + 8 LLM）上逐一删除一个维度，观察 F1 变化。
+**Finding**: **`event_type` is the only dimension producing a substantial gain ($\Delta F1 = +0.123$, `AUROC = 0.504`)**, directly supporting the hypothesis that event semantics are orthogonal to scalar sentiment. Conversely, `sentiment_intensity` degrades F1 due to high redundancy with FinBERT sentiment and extraction noise.
 
-**表 6：逐维消融（删除该维度后 F1 变化，完整模型 F1=0.548）**
+### 2.4 Leave-One-Out Ablation & Feature Importance
 
-| 删除维度 | F1 | ΔF1（正=删除后下降，说明该维度重要） |
-|---|---|---|
-| **event_type** | 0.407 | **+0.141** |
-| impact_subject | 0.546 | +0.002 |
-| sentiment_polarity | 0.548 | 0.000 |
-| time_horizon | 0.548 | 0.000 |
-| novelty | 0.548 | 0.000 |
-| confidence | 0.548 | -0.000 |
-| quantitative | 0.549 | -0.001 |
-| sentiment_intensity | 0.588 | -0.040 |
+**Setup**: Remove one dimension at a time from the full 11-feature combined model (`3 FinBERT + 8 LLM`, `F1 = 0.548`).
 
-**表 7：XGBoost 特征重要性（gain，百分比）**
+**Table 6: Leave-One-Out Ablation (Full Model F1 = 0.548)**
 
-| 维度 | 重要性 |
-|---|---|
-| impact_subject | 10.1% |
-| sentiment_polarity | 9.6% |
-| confidence | 9.6% |
-| time_horizon | 9.3% |
-| sentiment_intensity | 9.3% |
-| p_neg | 9.3% |
-| p_neu | 9.1% |
-| quantitative | 8.8% |
-| p_pos | 8.6% |
-| event_type | 8.5% |
-| novelty | 7.9% |
+| Removed Dimension | F1 | $\Delta F1$ (Positive = Drop Upon Removal) |
+| :--- | :---: | :---: |
+| **`event_type`** | 0.407 | **+0.141** |
+| `impact_subject` | 0.546 | +0.002 |
+| `sentiment_polarity` | 0.548 | 0.000 |
+| `time_horizon` | 0.548 | 0.000 |
+| `novelty` | 0.548 | 0.000 |
+| `confidence` | 0.548 | -0.000 |
+| `quantitative` | 0.549 | -0.001 |
+| `sentiment_intensity` | 0.588 | -0.040 |
 
-**发现**：**删除事件类型使 F1 从 0.548 骤降至 0.407（Δ=+0.141），是唯一对模型性能有实质影响的维度**。特征重要性分布相对均衡（7.9%–10.1%），与论文"无单一主导维度"的结论一致。删除 sentiment_intensity 反而提升性能（Δ=-0.040），因其与 FinBERT 情感信息冗余。
+![Leave-One-Out Dimensional Ablation](../results/fig_ablation_loo.png)
 
-### 2.5 提取质量验证：双 LLM 交叉验证
+**Table 7: XGBoost Feature Importance (Gain Share)**
 
-**设置**：随机 500 条新闻，用**独立厂商模型 qwen-plus**（阿里）重新提取同一 8 维，与 DeepSeek 主提取结果计算逐维一致率与 Cohen's kappa。
+| Feature | Gain Share |
+| :--- | :---: |
+| `impact_subject` | 10.1% |
+| `sentiment_polarity` | 9.6% |
+| `confidence` | 9.6% |
+| `time_horizon` | 9.3% |
+| `sentiment_intensity` | 9.3% |
+| `p_neg` | 9.3% |
+| `p_neu` | 9.1% |
+| `quantitative` | 8.8% |
+| `p_pos` | 8.6% |
+| `event_type` | 8.5% |
+| `novelty` | 7.9% |
 
-**表 8：双 LLM 交叉验证结果（n=500）**
+**Finding**: Removing `event_type` causes `F1` to plunge from `0.548` to `0.407` (`-0.141`), making it the sole indispensable dimension for predictive F1, while gain importance is distributed evenly (`7.9%–10.1%`). Dropping redundant `sentiment_intensity` improves `F1` by `+0.040`.
 
-| 维度 | 一致率 | Cohen's kappa | 判定（≥0.6 可接受） |
-|---|---|---|---|
-| 情感方向 | 0.840 | **0.727** | ✅ |
-| 影响对象 | 0.842 | **0.641** | ✅ |
-| 事件类型 | 0.664 | 0.589 | ⚠️ 边缘 |
-| 时间跨度 | 0.792 | 0.584 | ⚠️ 边缘 |
-| 置信度 | 0.748 | 0.470 | ⚠️ 偏低 |
-| 量化性 | 0.680 | 0.416 | ⚠️ 偏低 |
-| 新颖性 | 0.678 | 0.399 | ⚠️ 偏低 |
-| 情感强度 | 0.888 | — | ✅（平均绝对误差反向） |
+### 2.5 Extraction Quality: Dual-LLM Cross-Validation
 
-**一致性解读**：核心维度（情感方向、影响对象）两模型一致性好（kappa≥0.64）；事件类型、时间跨度处于边缘；新颖性、量化性、置信度等主观性较强的维度两模型理解差异较大（kappa 0.40–0.47），表明这些维度的提取存在噪声。各维度达标情况如实记录，低 kappa 维度可通过后续 prompt 迭代改进。
+**Setup**: Re-extract all 8 dimensions on 500 random articles using an independent-vendor LLM (`qwen-plus`) and compare against `deepseek-chat`.
 
-### 2.6 基本面指标回归：新闻特征 x 对企业业绩指标 y 的影响
+**Table 8: Dual-LLM Cross-Validation Results (n = 500)**
 
-**变量设计**：
-- **x**：公司-季度**负面情感强度** = 该季度新闻 FinBERT `p_neg` 均值；同时以 LLM 政策/宏观事件占比作为替代定义进行稳健性检验；
-- **y**：公司-季度**营收增速** =（当期营收 − 上期营收）/ |上期营收|，取自 **SEC EDGAR companyfacts 免费接口**（美国 SEC 官方公开财务数据库，无需机构付费账号）；
-- 固定效应：公司 + 季度；标准误按公司聚类（对应 Stata `xtreg, fe vce(cluster)`）。
+| Dimension | Agreement Rate | Cohen's $\kappa$ | Assessment ($\ge 0.6$ Acceptable) |
+| :--- | :---: | :---: | :--- |
+| `sentiment_polarity` | 0.840 | **0.727** | Acceptable |
+| `impact_subject` | 0.842 | **0.641** | Acceptable |
+| `event_type` | 0.664 | 0.589 | Borderline |
+| `time_horizon` | 0.792 | 0.584 | Borderline |
+| `confidence` | 0.748 | 0.470 | Low |
+| `quantitative` | 0.680 | 0.416 | Low |
+| `novelty` | 0.678 | 0.399 | Low |
+| `sentiment_intensity` | 0.888 | — | Acceptable (1 − MAE) |
 
-**样本**：2019–2023 新闻与 EDGAR 财务数据去重后交集，N = 342 个公司-季度，28 家公司。
+**Interpretation**: Core dimensions (`sentiment_polarity`, `impact_subject`) achieve solid inter-model agreement ($\kappa \ge 0.64$); `event_type` and `time_horizon` sit at the borderline; more subjective dimensions (`novelty`, `quantitative`, `confidence`) show lower agreement ($\kappa = 0.40–0.47$), indicating extraction noise that warrants future prompt refinement.
 
-**表 9：回归结果与稳健性检验（Stata 18 实际运行，`xtreg, fe vce(cluster)`，公司+季度固定效应）**
+### 2.6 Fundamental Regression: News Feature $x$ on Corporate Revenue Growth $y$
 
-| x 定义 | 系数 | 标准误 | t | p | N |
-|---|---|---|---|---|---|
-| FinBERT 负面情感强度（主回归） | **-0.317** | 0.220 | -1.44 | 0.161 | 342 |
-| FinBERT 负面占优比例（稳健性 1） | -0.231 | 0.156 | -1.48 | 0.150 | 342 |
-| **LLM 政策/宏观事件占比**（稳健性 2） | -0.182 | 0.229 | -0.79 | 0.434 | 342 |
-| FinBERT 负面情感强度**滞后一期**（稳健性 3） | -0.034 | 0.133 | -0.26 | 0.799 | 207 |
+**Variables**:
+- **$x$**: Firm-quarter **negative sentiment intensity** = mean FinBERT `p_neg` across that quarter's news (with LLM policy/macro event share as an alternative robustness definition);
+- **$y$**: Firm-quarter **revenue growth** $= (\text{Rev}_t - \text{Rev}_{t-1}) / |\text{Rev}_{t-1}|$, sourced from the public **SEC EDGAR `companyfacts` API** (official US SEC database, no commercial subscription required);
+- Fixed effects: Firm + Quarter; standard errors clustered by firm (Stata `xtreg, fe vce(cluster)`).
 
-> 注：结果由 **Stata 18 实际运行**（`stata/regression.do`），与 Python statsmodels 交叉验证完全一致（系数 -0.317 vs -0.317）。样本为 2019–2023 新闻与 EDGAR 财务数据去重后交集，N=342（滞后 N=207），28 家公司。
+**Sample**: Deduplicated intersection of 2019–2023 news and EDGAR financials, `N = 342` firm-quarters across `28` firms.
 
-**解读**：
-- **当期负面信号与季度营收增速负相关在三种 x 定义下方向一致**（FinBERT 强度 -0.32、FinBERT 比例 -0.23、LLM 政策/宏观占比 -0.18），结论对 x 定义稳健；
-- **滞后一期系数接近零（-0.03，不显著）**：说明负面新闻与营收下滑是**同期**关联而非跨季预测关系（前一季负面对本季营收增速无预测力）；
-- 所有系数统计上均不显著（p 0.15–0.80），主要受样本量限制（仅 28 家公司交集、342 个季度）。**结论**：方向在多个 x 定义下稳健支持假设（负面事件 → 同期业绩下滑），但显著性不足，需更大样本验证。
+**Table 9: Panel Regression & Robustness Checks (Stata 18, `xtreg, fe vce(cluster)`, Firm + Quarter FE)**
 
-### 2.7 多时间跨度分析
+| $x$ Specification | Coef. | Std. Err. | t | p | N |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| FinBERT Negative Intensity (Baseline) | **-0.317** | 0.220 | -1.44 | 0.161 | 342 |
+| FinBERT Negative-Dominant Share (Robustness 1) | -0.231 | 0.156 | -1.48 | 0.150 | 342 |
+| **LLM Policy/Macro Event Share** (Robustness 2) | -0.182 | 0.229 | -0.79 | 0.434 | 342 |
+| FinBERT Negative Intensity **Lagged 1Q** (Robustness 3) | -0.034 | 0.133 | -0.26 | 0.799 | 207 |
 
-**设置**：对 1/3/5 日前向收益标签分别构造 `y_1d/y_3d/y_5d = 1[ret_h > 0]`，用 XGBoost 在相同时间切分下对比四组特征，观察预测价值随窗口的变化。
+> Note: Executed directly in **Stata 18** (`stata/regression.do`) and cross-checked with Python `statsmodels` (identical baseline coefficient `-0.317`).
 
-**表 10：维度 × 时间窗口（XGBoost，时间切分）**
+**Interpretation**:
+- Contemporaneous negative news intensity is consistently negatively associated with quarterly revenue growth across all three $x$ definitions (`-0.32`, `-0.23`, `-0.18`);
+- The one-quarter lag coefficient is near zero (`-0.03`), pointing to contemporaneous co-movement rather than cross-quarter forecasting;
+- None of the coefficients reach conventional statistical significance (`p = 0.15–0.80`) due to limited sample size (`28` firms, `342` firm-quarters).
 
-| 窗口 | 特征 | F1 | AUROC | IC |
-|---|---|---|---|---|
-| 1日 | FinBERT | 0.466 | 0.494 | -0.006 |
-| 1日 | LLM 8维 | 0.556 | 0.497 | -0.006 |
-| 1日 | 组合 | 0.548 | 0.504 | -0.004 |
-| 1日 | 情感+事件类型 | 0.589 | 0.504 | +0.002 |
-| 3日 | FinBERT | 0.719 | 0.502 | -0.008 |
-| 3日 | LLM 8维 | 0.720 | 0.502 | -0.002 |
-| 3日 | 组合 | 0.719 | 0.497 | -0.006 |
-| 3日 | 情感+事件类型 | 0.720 | 0.498 | +0.005 |
-| 5日 | FinBERT | 0.776 | 0.494 | -0.006 |
-| 5日 | LLM 8维 | 0.789 | **0.511** | +0.012 |
-| 5日 | 组合 | 0.785 | 0.496 | **+0.028** |
-| 5日 | 情感+事件类型 | 0.791 | 0.489 | +0.003 |
+### 2.7 Multi-Horizon Analysis
 
-**发现**：各窗口绝对信号均弱（AUROC 0.49–0.51），但出现**时间结构差异**——FinBERT 情感的预测力在各窗口稳定偏弱（AUROC≈0.49-0.50），而 **LLM 结构化特征在 5 日窗口信号相对增强**（LLM8维 AUROC 0.511，组合 IC +0.028 为全程最高）。这与论文"情感效应快速衰减、事件语义信息更持久"的方向一致：**结构维度捕捉的信息在更长时间窗口仍保持（甚至增强）预测价值**。F1 随窗口上升主要来自 3/5 日上涨基准率升高（多数类预测效应），应以 AUROC/IC 为准。
+**Setup**: Evaluate `y_1d`, `y_3d`, and `y_5d` (`1[ret_h > 0]`) using XGBoost on the same temporal split.
 
-### 2.8 方法增强汇总
+**Table 10: Feature Sets × Forecast Horizon (XGBoost, Temporal Split)**
 
-在参考论文框架之外，本实验还包含以下方法增强：
+| Horizon | Features | F1 | AUROC | IC |
+| :--- | :--- | :---: | :---: | :---: |
+| 1-day | FinBERT | 0.466 | 0.494 | -0.006 |
+| 1-day | LLM 8-Dim | 0.556 | 0.497 | -0.006 |
+| 1-day | Combined | 0.548 | 0.504 | -0.004 |
+| 1-day | Sentiment + Event Type | 0.589 | 0.504 | +0.002 |
+| 3-day | FinBERT | 0.719 | 0.502 | -0.008 |
+| 3-day | LLM 8-Dim | 0.720 | 0.502 | -0.002 |
+| 3-day | Combined | 0.719 | 0.497 | -0.006 |
+| 3-day | Sentiment + Event Type | 0.720 | 0.498 | +0.005 |
+| 5-day | FinBERT | 0.776 | 0.494 | -0.006 |
+| 5-day | LLM 8-Dim | 0.789 | **0.511** | +0.012 |
+| 5-day | Combined | 0.785 | 0.496 | **+0.028** |
+| 5-day | Sentiment + Event Type | 0.791 | 0.489 | +0.003 |
 
-| 增强项 | 说明 |
-|---|---|
-| 时间切分评估 | 采用无泄漏的时间切分并辅以随机切分对照（表 1、表 2） |
-| 八维提取框架 + 逐维消融 | 在论文六维基础上扩展两个维度，并对各维度逐一消融（表 5、表 6、表 7） |
-| 非线性形态分析 | 多项式 LR 与部分依赖图刻画情感-收益函数形态（表 1、附录 A.4） |
-| 多时间跨度分析 | 构造 1/3/5 日标签，考察预测价值随窗口的变化（表 10） |
+**Finding**: While absolute signals remain modest across horizons (`AUROC = 0.49–0.51`), FinBERT stays flat near `0.49–0.50` whereas **structured LLM features strengthen slightly at the 5-day horizon** (`LLM 8-Dim AUROC = 0.511`, `Combined IC = +0.028`), consistent with faster decay of pure sentiment versus more persistent event semantics. Rising F1 at 3/5 days reflects higher positive base rates and should be read alongside AUROC/IC.
 
----
+### 2.8 Summary of Methodological Extensions
 
-## 3 讨论
-
-### 3.1 核心研究问题的实证回应
-
-**(i) FinBERT 情感在线性与非线性模型下表现如何？情感与收益是线性还是非线性关系？**
-
-情感对次日收益的预测力真实存在但**极小**（AUROC 0.49–0.52，IC |0.03|，符合有效市场假说）。**非线性模型（XGBoost）在随机切分下优于线性模型（LR）**（0.518 vs 0.509），且加入二阶/交互项后线性模型部分恢复（LR+poly2 AUROC 0.509），部分依赖图呈非单调（近 U 型）。综合判断：**情感-收益关系存在弱非线性成分，但绝对信号微弱，跨年不稳定**（2019-2020 情感与收益正相关，2021-2023 转弱/微负）。
-
-**(ii) LLM 结构化特征相对情感的预测能力如何？捕捉到哪些正交信息？**
-
-- 时间切分下 **LLM 8 维（F1=0.556）优于仅 FinBERT（0.466）**，组合模型 AUROC 最高（0.504）；
-- **FinBERT 与 LLM 情感方向分歧率达 31.1%**（"其他"类最高 37.7%），表明两者在过半边缘上判断不一致；
-- **删除 LLM 情感维度后结构维度仍带来独立增量**（FinBERT+非情感6维 F1=0.589），直接证明事件类型、影响对象、时间跨度等结构维度携带**与情感正交**的预测信息。
-
-**(iii) 各结构化特征与情感结合后的预测能力变化？**
-
-**事件类型是唯一带来显著增量的维度（ΔF1=+0.123，AUROC 0.504）**；逐维消融删除事件类型使 F1 下降 0.141，是其核心价值所在。其余维度增量有限或与情感冗余（情感强度反而降低性能）。结论：**将新闻压缩为单一情感分数确实损失了事件语义信息**，事件类型是最重要的正交信息通道。
-
-### 3.2 与参考论文的对比及差异解释
-
-| 指标 | 论文 | 本实现 | 差异原因 |
-|---|---|---|---|
-| 样本 | 41,618 | 23,958 | 抽样方法/年份覆盖不同 |
-| 评估 | bootstrap 有放回 | **时间切分（无泄漏）+ 随机对照** | 本实现更严格 |
-| FinBERT AUROC | 0.526 | 0.49–0.52 | 一致 |
-| FinBERT F1 (XGB) | 0.576 | 0.466（时间切分） | **论文 bootstrap 协议虚高**（论文自承局限） |
-| 分歧率 | 53.5% | 31.1% | 样本/模型差异 |
-| 事件类型贡献 | 非情感维度 ΔF1+0.019 | **事件类型 ΔF1+0.123** | 方向一致，本数据上事件类型贡献更突出 |
-
-**核心结论与论文一致**：压缩为单一情感会损失事件语义信息，结构维度（尤其事件类型）携带与情感正交的预测价值。绝对数值差异来自评估协议（时间切分更严格）与样本差异，均如实报告。
-
-### 3.3 局限
-
-1. **样本量有限**：23,958 个新闻-股票对、100 只 NASDAQ 股票、28 家公司有财务数据，跨市场/资产类别普适性未验证；
-2. **提取质量**：交叉验证显示新颖性/量化性/置信度等主观维度 kappa<0.6，提取存在噪声；以第二 LLM 替代人工标注（非真实标注）；
-3. **上下文不对称**：FinBERT 截断 512 token，LLM 截断 2000 字符（论文同款局限）；
-4. **数据来源**：企业财务数据取自 SEC EDGAR 免费公开数据库（美国 SEC 官方，免费无需机构账号，与商业数据库 Compustat/WRDS 在字段口径上可能存在细微差异）；回归用 **Stata 18 实际运行**（`stata/regression.do`）并以 statsmodels 交叉验证；
-5. **评估窗口**：时间切分测试集仅 2023Q4，市场状态可能影响绝对指标；随机切分对照已补充；
-6. **绝对预测力弱**：AUROC≈0.50 符合有效市场假说，本研究的贡献在于信息结构分解而非绝对预测精度。
+| Extension | Description |
+| :--- | :--- |
+| Strict Temporal Split | Leak-free chronological train/val/test evaluation alongside a random-split control (Tables 1–2) |
+| 8-Dim Extraction + LOO Ablation | Expanded to 8 dimensions with systematic leave-one-out ablations (Tables 5–7) |
+| Nonlinear Shape Diagnostics | Degree-2 polynomial LR and Partial Dependence Plot for sentiment–return shape (Table 1, Appendix A.4) |
+| Multi-Horizon Evaluation | 1/3/5-day forward return labels to inspect signal persistence (Table 10) |
 
 ---
 
-## 4 附件
+## 3. Discussion
 
-### A.1 LLM 提取 Prompt（8 维，正文截断 2000 字符）
+### 3.1 Answers to the Three Core Research Questions
 
-系统指令（完整见 `src/feature_extraction/llm_dimensions.py`）：
-```
-你是一位金融新闻分析师。请阅读新闻，判断它对该公司股票价格的影响，并严格按 JSON 输出以下字段：
+**(i) How does FinBERT sentiment perform across linear vs. nonlinear models, and is the relationship linear or nonlinear?**
+Next-day predictive power is real yet tiny (`AUROC = 0.49–0.52`, `|IC| ≈ 0.03`, consistent with EMH). Nonlinear `XGBoost` outperforms `LR` under random splitting (`0.518` vs. `0.509`), `LR + poly2` partially recovers (`0.509`), and the PDP is non-monotonic (near U-shaped)—pointing to a weak, temporally unstable nonlinear component.
+
+**(ii) How do structured LLM features compare to sentiment, and what orthogonal information do they capture?**
+Under temporal splitting, `LLM 8-Dim` (`F1 = 0.556`) outperforms FinBERT-only (`0.466`), and the combined model achieves the highest AUROC (`0.504`). FinBERT and LLM sentiment disagree on `31.1%` of articles, and removing LLM sentiment (`FinBERT + Non-Sentiment 6-Dim`, `F1 = 0.589`) still delivers clear gains, confirming orthogonal predictive content.
+
+**(iii) How does each structured dimension change performance when paired with sentiment?**
+**`event_type` is the only dimension yielding a major gain ($\Delta F1 = +0.123$, `AUROC = 0.504`)**; removing it drops `F1` by `0.141`. Other dimensions add minimal gain or overlap with sentiment (`sentiment_intensity` reduces F1). Compressing news to scalar sentiment indeed discards critical event semantics.
+
+### 3.2 Comparison with the Reference Paper
+
+| Metric | Reference Paper | This Study | Explanation of Difference |
+| :--- | :---: | :---: | :--- |
+| Sample Size | 41,618 | 23,958 | Different sampling & year coverage |
+| Evaluation | Bootstrap w/ replacement | **Temporal split (leak-free) + random control** | Stricter leak-free protocol |
+| FinBERT AUROC | 0.526 | 0.49–0.52 | Consistent |
+| FinBERT F1 (XGB) | 0.576 | 0.466 (temporal split) | Bootstrap inflation noted in reference limitations |
+| Disagreement Rate | 53.5% | 31.1% | Sample / LLM model differences |
+| Event Type Contribution | Non-sentiment $\Delta F1 = +0.019$ | **Event type $\Delta F1 = +0.123$** | Consistent direction; stronger on this sample |
+
+### 3.3 Limitations
+
+1. **Sample size**: 23,958 news–stock pairs across 100 NASDAQ stocks (28 firms with EDGAR panel intersection); cross-market generalization is untested.
+2. **Extraction noise**: Subjective dimensions (`novelty`, `quantitative`, `confidence`) exhibit $\kappa < 0.6$ in dual-LLM cross-validation; a second LLM is not a substitute for human expert annotation.
+3. **Context asymmetry**: FinBERT truncates at 512 tokens while the LLM truncates at 2,000 characters.
+4. **Financial data source**: Quarterly financials come from the free public SEC EDGAR API rather than commercial Compustat/WRDS, so minor accounting field differences may exist.
+5. **Single-quarter temporal test window**: Temporal test set covers `2023Q4` only; market regime effects may influence absolute metrics (random-split control provided).
+6. **Weak absolute predictability**: $\text{AUROC} \approx 0.50$ aligns with EMH; the study's value lies in decomposing semantic information structure rather than absolute trading alpha.
+
+---
+
+## 4. Appendix
+
+### A.1 LLM Extraction Prompt (8 Dimensions, Body Truncated to 2,000 Chars)
+
+System prompt (full implementation in `src/feature_extraction/llm_dimensions.py`; original prompt issued in Chinese):
+```text
+You are a financial news analyst. Read the news article, assess its impact on the company's stock price, and strictly output JSON with the following fields:
 { "sentiment_polarity": "pos|neg|neu", "sentiment_intensity": 0.0-1.0,
   "event_type": "earnings|merger|policy|product|mgmt|macro|other",
   "impact_subject": "company|industry|macro", "time_horizon": "short|medium|long",
   "confidence": "high|medium|low", "quantitative": "numeric|qualitative",
-  "novelty": "new|follow_up|repeat", "reason": "一句话说明判断依据" }
-要求：只输出 JSON，不要额外解释；所有类别必须从给定选项中选择。
+  "novelty": "new|follow_up|repeat", "reason": "one-sentence rationale" }
+Requirements: Output JSON only, no extra commentary; all categorical values must be chosen from the allowed options.
 ```
-参数：temperature=0.1，max_tokens=800，`response_format=json_object`。
+Parameters: `temperature = 0.1`, `max_tokens = 800`, `response_format = json_object`.
 
-### A.2 数据与特征分布
+### A.2 Data & Feature Distributions
 
-- 事件类型分布：other 43%、product 18%、macro 16%、earnings 16%、policy 4%、merger 2%、mgmt 1%；
-- 情感方向分布（LLM）：pos 54%、neg 23%、neu 22%；
-- FinBERT 情感均值 -0.06，标准差 0.59。
+- Event type distribution: `other` 43%, `product` 18%, `macro` 16%, `earnings` 16%, `policy` 4%, `merger` 2%, `mgmt` 1%;
+- LLM sentiment polarity: `pos` 54%, `neg` 23%, `neu` 22%;
+- FinBERT sentiment: mean `-0.06`, std `0.59`.
 
-### A.3 分事件类型测试集性能（组合特征，2023Q4）
+### A.3 Per-Event-Type Test Performance (Combined Features, 2023Q4)
 
-| 事件 | n | F1 | AUROC |
-|---|---|---|---|
-| 盈利 | 795 | 0.465 | 0.489 |
-| 宏观 | 760 | 0.494 | 0.513 |
-| 并购 | 121 | 0.563 | 0.563 |
-| 管理层 | 33 | 0.611 | 0.548 |
-| 其他 | 2,350 | 0.483 | 0.503 |
-| 政策 | 123 | 0.460 | 0.478 |
-| 产品 | 771 | 0.495 | 0.488 |
+| Event Type | n | F1 | AUROC |
+| :--- | :---: | :---: | :---: |
+| Earnings | 795 | 0.465 | 0.489 |
+| Macro | 760 | 0.494 | 0.513 |
+| Merger / M&A | 121 | 0.563 | 0.563 |
+| Management | 33 | 0.611 | 0.548 |
+| Other | 2,350 | 0.483 | 0.503 |
+| Policy | 123 | 0.460 | 0.478 |
+| Product | 771 | 0.495 | 0.488 |
 
-### A.4 部分依赖图
+### A.4 Partial Dependence Plot
 
-`results/pdp_sentiment.png`：XGBoost 下"情感分 → 预测上涨概率"的偏依赖曲线，呈非单调（近 U 型）。
+`results/pdp_sentiment.png`: XGBoost partial dependence curve mapping sentiment score to predicted probability of next-day positive return (non-monotonic, near U-shaped).
 
-### A.5 Stata 回归复现命令
+### A.5 Stata 18 Regression Reproduction Commands
 
-回归由 **Stata 18** 实际执行（见 `stata/regression.do` 与 `stata/regression_stata.log`），并以 Python statsmodels 交叉验证，主要结果一致（滞后项采用 Stata 面板滞后算子）。核心命令：
+Executed in **Stata 18** (`stata/regression.do`, log in `stata/regression_stata.log`) and cross-checked with Python `statsmodels`:
 
 ```stata
 import delimited "stata/regression_data.csv", clear
@@ -382,41 +398,36 @@ xtset company_id qnum
 xtreg y_rev_growth x_neg_intensity i.qnum, fe vce(cluster company_id)
 ```
 
-### A.6 全部结果表
+### A.6 Full Result Artifacts
 
-`results/` 目录下共 12 张表：`exp1_linear_vs_nonlinear.csv`、`exp2_struct_vs_sentiment.csv`、`exp2_disagreement.csv`、`exp3_each_dim_with_sentiment.csv`、`ablation_leave_one_out.csv`、`feature_importance.csv`、`per_event_type.csv`、`time_vs_random_split.csv`、`multi_horizon.csv`、`llm_cross_validation.csv`、`regression_results.csv`、`pdp_sentiment.png`。
+`results/` contains 11 CSV tables and 3 figures: `exp1_linear_vs_nonlinear.csv`, `exp2_struct_vs_sentiment.csv`, `exp2_disagreement.csv`, `exp3_each_dim_with_sentiment.csv`, `ablation_leave_one_out.csv`, `feature_importance.csv`, `per_event_type.csv`, `time_vs_random_split.csv`, `multi_horizon.csv`, `llm_cross_validation.csv`, `regression_results.csv`, `pdp_sentiment.png`, `fig_feature_comparison.png`, and `fig_ablation_loo.png`.
 
 ---
 
-## 5 可复现性说明
+## 5. Reproducibility
 
-**环境**：
-- Python 3.14，PyTorch 2.9.1+cu128（RTX 5060 GPU），transformers 5.15，XGBoost 3.4，scikit-learn，statsmodels；
-- 完整依赖见 `requirements.txt`。
+**Environment**: `Python 3.14`, `PyTorch 2.9.1+cu128` (RTX 5060 GPU), `transformers`, `XGBoost`, `scikit-learn`, `statsmodels`, `Stata 18` (full list in `requirements.txt`).
 
-**数据**：
-- FNSPID（HuggingFace `Zihan1004/FNSPID`，国内用 `HF_ENDPOINT=https://hf-mirror.com`）；下载见 `README.md`。
-- 企业财务数据：SEC EDGAR companyfacts（免费接口），见 `src/data_preprocessing/fetch_company_data.py`。
+**Data**:
+- FNSPID: HuggingFace [`Zihan1004/FNSPID`](https://huggingface.co/datasets/Zihan1004/FNSPID) (mirror: `HF_ENDPOINT=https://hf-mirror.com`);
+- Corporate financials: SEC EDGAR `companyfacts` public API (`src/data_preprocessing/fetch_company_data.py`).
 
-**密钥**：
-- 复制 `.env.example` 为 `.env`，填入 `DEEPSEEK_API_KEY`（主提取）与 `QWEN_API_KEY`（交叉验证）。
+**API Keys**: Copy `.env.example` to `.env` and populate `DEEPSEEK_API_KEY` (primary extraction) and `QWEN_API_KEY` (cross-validation).
 
-**运行顺序**（固定随机种子 42）：
+**Execution Order** (fixed random seed `42`):
 ```bash
-# 1. 数据预处理（样本 23,958 对，含文本）
+# 1. Data preprocessing (23,958 pairs with article body)
 python src/data_preprocessing/build_paper_sample.py
 python src/data_preprocessing/enrich_text.py
-# 2. FinBERT 情感（GPU）
+# 2. FinBERT sentiment (GPU)
 python src/feature_extraction/finbert_sentiment.py
-# 3. LLM 8 维提取（DeepSeek，支持断点续跑）
+# 3. 8-dim LLM extraction (DeepSeek, resumable)
 python src/feature_extraction/llm_dimensions.py --random --n 23958 --workers 16
-# 4. 双 LLM 交叉验证（独立厂商 Qwen）
+# 4. Dual-LLM cross-validation (independent vendor Qwen)
 python src/feature_extraction/llm_cross_validation.py --n 500
-# 5. 全部实验
+# 5. Core experiments & ablations
 python src/modeling/experiments.py
-# 6. 回归验证
+# 6. Corporate fundamental regression
 python src/data_preprocessing/fetch_company_data.py
 python src/modeling/regression.py
 ```
-
-**结果可复现**：所有数字由上述命令生成，`results/` 中每个 CSV 均可由对应脚本重新生成。
