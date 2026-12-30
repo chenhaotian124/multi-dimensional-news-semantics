@@ -17,7 +17,7 @@
 
 </div>
 
-> **声明与研究性质**：本报告为个人非官方学习与独立实证探索记录，受下述参考论文启发独立从零实现，与原论文作者无任何关联或授权关系；原始思想贡献完全归属原论文作者。
+> **说明**：本报告为个人非官方学习与独立实证探索记录，受下述参考论文启发独立编写；原始研究思想与学术贡献归属原论文作者。
 > **参考论文**：Zhu et al., *Beyond Sentiment: Structured Information Extraction from Financial News*, arXiv:2607.28496
 > **代码仓库**：本报告对应 `src/data_preprocessing`、`src/feature_extraction`、`src/modeling` 三个模块，完整复现命令见 §5。
 

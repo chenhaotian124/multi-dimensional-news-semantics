@@ -42,7 +42,7 @@
 
 ---
 
-> **Unofficial Independent Study & Disclaimer**: This repository is a **personal learning project and unofficial empirical exploration** inspired by *Beyond Sentiment: Structured Information Extraction from Financial News* (Zhu et al., [`arXiv:2607.28496`](https://arxiv.org/abs/2607.28496)). **The author of this repository is NOT affiliated with, endorsed by, or in contact with the original paper's authors.** All credit for the original research idea belongs solely to the original authors; all code and analyses here were written independently from scratch for educational study, without redistributing any copyrighted paper content or official code.
+> **Unofficial Independent Study**: This repository is a personal learning project and empirical exploration inspired by *Beyond Sentiment: Structured Information Extraction from Financial News* (Zhu et al., [`arXiv:2607.28496`](https://arxiv.org/abs/2607.28496)). All credit for the original research idea belongs to the original authors; all code and analyses here were written independently from scratch for educational study.
 
 This project explores the hypothesis that financial news carries multiple mutually independent semantic dimensions beyond scalar sentiment (such as event type, impact scope, time horizon, and semantic confidence), and examines whether these structured dimensions provide predictive value orthogonal to sentiment.
 
@@ -134,7 +134,7 @@ multi-dimensional-news-semantics/
 
 ## Attribution & License
 
-- **Original Paper Credit**: If you find the underlying idea useful, please refer to and cite the original paper by Zhu et al., *Beyond Sentiment: Structured Information Extraction from Financial News*, `arXiv:2607.28496` (this repo is an unofficial personal study with no affiliation to the authors).
+- **Original Paper Credit**: If you find the underlying idea useful, please refer to and cite the original paper by Zhu et al., *Beyond Sentiment: Structured Information Extraction from Financial News*, `arXiv:2607.28496`.
 - **Dataset Credit**: FNSPID (KDD 2024, `arXiv:2402.06698`) and SEC EDGAR public filings.
 - **Notes**: `.env`, `data/`, and caches are excluded from Git; fixed random seed `42` for reproducibility.
 - **License**: The independently written code in this repository is released under the [MIT License](LICENSE).

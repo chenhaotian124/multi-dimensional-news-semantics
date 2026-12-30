@@ -42,7 +42,7 @@
 
 ---
 
-> **非官方学习项目与免责声明**：本仓库是个人观摩学习论文 *Beyond Sentiment: Structured Information Extraction from Financial News*（Zhu et al., [`arXiv:2607.28496`](https://arxiv.org/abs/2607.28496)）后所做的**非官方独立学习与实证探索**。**本仓库作者与原论文作者没有任何关联、合作或授权关系，亦未联系过原论文作者。** 原始研究思想与学术贡献完全归属原论文作者；本仓库所有代码与实验分析均为出于学习目的独立从零编写，不包含或二次分发任何原论文受版权保护的内容或官方代码。
+> **非官方学习项目说明**：本仓库是个人观摩学习论文 *Beyond Sentiment: Structured Information Extraction from Financial News*（Zhu et al., [`arXiv:2607.28496`](https://arxiv.org/abs/2607.28496)）后所做的独立学习与实证探索。原始研究思想与学术贡献归属原论文作者；本仓库所有代码与实验分析均为出于学习目的独立编写。
 
 本项目围绕“财经新闻蕴含多个相互独立、超越单维情感的语义维度（事件类型、影响范围、时间跨度、语义置信度等），且这些维度可能具有独立于情感的预测价值”这一假设开展实证学习与检验。
 
@@ -133,7 +133,7 @@ multi-dimensional-news-semantics/
 
 ## 致谢与协议说明
 
-- **原论文致谢**：本项目仅为个人非官方学习实践，与原论文作者无任何关联；如需引用相关方法论思想，请直接查阅并引用原论文 Zhu et al., *Beyond Sentiment: Structured Information Extraction from Financial News*, `arXiv:2607.28496`。
+- **原论文致谢**：本项目为个人独立学习实践；如需引用相关方法论思想，请直接查阅并引用原论文 Zhu et al., *Beyond Sentiment: Structured Information Extraction from Financial News*, `arXiv:2607.28496`。
 - **数据来源致谢**：FNSPID（KDD 2024，`arXiv:2402.06698`）及 SEC EDGAR 公开财务数据。
 - **说明**：`.env`、`data/`、缓存不入 Git；固定随机种子 `42`，代码可复现。
 - **开源协议**：本仓库中独立编写的代码采用 [MIT License](LICENSE)。

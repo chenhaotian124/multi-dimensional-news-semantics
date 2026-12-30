@@ -17,7 +17,7 @@
 
 </div>
 
-> **Unofficial Study & Disclaimer**: This report documents a personal, unofficial independent learning and empirical exploration inspired by the reference paper below. **The author of this repository is NOT affiliated with, endorsed by, or in contact with the original paper's authors.** All credit for the original conceptual framework belongs solely to the original authors; all code and analyses here were written independently from scratch for educational study.
+> **Study Note**: This report documents a personal, unofficial independent learning and empirical exploration inspired by the reference paper below. All credit for the original conceptual framework belongs to the original authors; all code and analyses here were written independently from scratch for educational study.
 >
 > **Original Paper Credit**: Zhu et al., *Beyond Sentiment: Structured Information Extraction from Financial News*, [`arXiv:2607.28496`](https://arxiv.org/abs/2607.28496)
 >
